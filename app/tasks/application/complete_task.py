@@ -1,0 +1,21 @@
+from uuid import UUID
+
+from app.shared.application.unit_of_work import UnitOfWork
+from app.tasks.domain.task import Task, TaskNotFound
+from app.tasks.domain.task_repository import TaskRepository
+
+
+class CompleteTask:
+    def __init__(self, repository: TaskRepository, unit_of_work: UnitOfWork) -> None:
+        self._repository = repository
+        self._unit_of_work = unit_of_work
+
+    def execute(self, task_id: UUID) -> Task:
+        with self._unit_of_work:
+            task = self._repository.find_by_id(task_id)
+            if task is None:
+                raise TaskNotFound(f"Task {task_id} not found")
+            task.complete()
+            self._repository.save(task)
+            self._unit_of_work.commit()
+        return task

@@ -1,0 +1,39 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, status
+
+from app.tasks.application.complete_task import CompleteTask
+from app.tasks.application.create_task import CreateTask
+from app.tasks.application.list_tasks import ListTasks
+from app.tasks.presentation.dependencies import (
+    get_complete_task,
+    get_create_task,
+    get_list_tasks,
+)
+from app.tasks.presentation.schemas import CreateTaskRequest, TaskResponse
+
+router = APIRouter(prefix="/tasks", tags=["tasks"])
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=TaskResponse)
+def create_task(
+    request: CreateTaskRequest,
+    use_case: Annotated[CreateTask, Depends(get_create_task)],
+) -> TaskResponse:
+    return TaskResponse.from_domain(use_case.execute(title=request.title))
+
+
+@router.get("", response_model=list[TaskResponse])
+def list_tasks(
+    use_case: Annotated[ListTasks, Depends(get_list_tasks)],
+) -> list[TaskResponse]:
+    return [TaskResponse.from_domain(task) for task in use_case.execute()]
+
+
+@router.patch("/{task_id}/complete", response_model=TaskResponse)
+def complete_task(
+    task_id: UUID,
+    use_case: Annotated[CompleteTask, Depends(get_complete_task)],
+) -> TaskResponse:
+    return TaskResponse.from_domain(use_case.execute(task_id=task_id))

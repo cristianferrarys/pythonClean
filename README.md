@@ -1,0 +1,160 @@
+# Python Clean Architecture Template
+
+A FastAPI template built with **Clean Architecture** and **Screaming Architecture**: business rules live in plain Python, and frameworks (FastAPI, SQLAlchemy) are replaceable details. Use it as the starting point for new services. The `tasks` feature is a complete reference example to copy.
+
+## Quick path
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # optional: defaults work out of the box
+alembic upgrade head          # create/update the database schema
+uvicorn app.main:app --reload # http://localhost:8000/docs
+```
+
+Verify everything works:
+
+```bash
+pytest
+```
+
+## The one rule
+
+**Dependencies point inward.** Outer layers know inner layers, never the opposite.
+
+```
+presentation  ──►  application  ──►  domain
+      │                                ▲
+      └──►  infrastructure ──implements┘ (ports)
+```
+
+| Layer | Contains | May import | Must NOT import |
+|-------|----------|------------|-----------------|
+| `domain` | Entities, business rules, domain errors, repository **ports** | Python stdlib only | FastAPI, SQLAlchemy, Pydantic, anything else in `app` |
+| `application` | Use cases (one class per action) | `domain`, `shared/application` | FastAPI, SQLAlchemy, `infrastructure` |
+| `infrastructure` | Adapters: ORM models, repositories, external clients | `domain`, `application`, frameworks | `presentation` |
+| `presentation` | Routers, request/response schemas, error handlers, **composition root** | Everything | — |
+
+## Project structure
+
+```
+app/
+├── main.py                        # create_app(): assembles the FastAPI app
+├── shared/                        # Cross-feature building blocks
+│   ├── application/
+│   │   └── unit_of_work.py        # UnitOfWork port (transactions)
+│   └── infrastructure/
+│       ├── settings.py            # Typed config (pydantic-settings)
+│       ├── database.py            # Engine, Session factory, ORM Base
+│       ├── sqlalchemy_unit_of_work.py
+│       └── in_memory_unit_of_work.py
+└── tasks/                         # One folder per feature (screaming)
+    ├── domain/
+    │   ├── task.py                # Entity + domain errors
+    │   └── task_repository.py     # Port (ABC)
+    ├── application/
+    │   ├── create_task.py         # Use cases
+    │   ├── complete_task.py
+    │   └── list_tasks.py
+    ├── infrastructure/
+    │   ├── task_model.py          # ORM model (NOT the domain entity)
+    │   ├── sqlalchemy_task_repository.py
+    │   └── in_memory_task_repository.py
+    └── presentation/
+        ├── schemas.py             # Request/response DTOs
+        ├── router.py              # HTTP endpoints, no logic
+        ├── dependencies.py        # Composition root: ports → adapters
+        └── error_handlers.py      # Domain errors → HTTP status codes
+migrations/                        # Alembic (schema versioning)
+tests/                             # Mirrors app/ structure
+```
+
+## Coming from Java / Spring
+
+| Spring | This template |
+|--------|---------------|
+| `@Entity` | Split in two: domain `Task` (pure) + `TaskModel` (ORM) |
+| `interface XRepository` | Port: `ABC` in `domain/` |
+| `XRepositoryImpl` | Adapter in `infrastructure/` |
+| `@Service` | One use case class per action, with `execute()` |
+| `@RestController` | `APIRouter` in `presentation/router.py` |
+| DTOs | Pydantic models in `presentation/schemas.py` |
+| `@Configuration` + `@Bean` | `presentation/dependencies.py` with `Depends()` |
+| `@ControllerAdvice` | `presentation/error_handlers.py` |
+| `@Transactional` | `with unit_of_work: ... unit_of_work.commit()` (explicit) |
+| `application.properties` | `.env` + `Settings` |
+| Flyway | Alembic |
+| `@MockBean` | `app.dependency_overrides` with in-memory fakes |
+
+## Adding a new feature
+
+Example: a `users` feature. Copy the shape of `tasks/` and follow the order below. Write each test **before** its code.
+
+1. **Domain**: `app/users/domain/`
+   - [ ] `user.py`: entity with a `create()` factory and its business rules and errors.
+   - [ ] `user_repository.py`: port (`ABC`) with only the methods the use cases need.
+2. **Application**: `app/users/application/`
+   - [ ] One file per use case. Inject the repository port and `UnitOfWork` through the constructor.
+   - [ ] Writes go inside `with self._unit_of_work:` and end with `commit()`.
+3. **Infrastructure**: `app/users/infrastructure/`
+   - [ ] `user_model.py`: ORM model inheriting from `Base`.
+   - [ ] `sqlalchemy_user_repository.py`: adapter with `_to_model()` / `_to_domain()` mappers. **No commit inside.**
+   - [ ] `in_memory_user_repository.py`: fake for fast tests.
+   - [ ] Add both adapters to a contract test (see `tests/tasks/infrastructure/test_task_repository_contract.py`).
+4. **Migrations**
+   - [ ] Register the model in `migrations/env.py` (`REGISTERED_MODELS`).
+   - [ ] `alembic revision --autogenerate -m "create users table"`, then **review** the generated file.
+   - [ ] `alembic upgrade head`.
+5. **Presentation**: `app/users/presentation/`
+   - [ ] `schemas.py`, `router.py`, `error_handlers.py`.
+   - [ ] `dependencies.py`: wire the port to the SQLAlchemy adapter and build the use cases.
+6. **Wire it up**
+   - [ ] In `app/main.py`: `include_router(...)` and register the error handlers.
+7. **Verify**
+   - [ ] `pytest` passes, including `test_migrations_are_in_sync_with_models`.
+
+## Testing strategy
+
+| Level | Location | Uses | Checks |
+|-------|----------|------|--------|
+| Domain | `tests/<feature>/domain/` | Plain objects | Business rules |
+| Use cases | `tests/<feature>/application/` | In-memory fakes (no mocks) | Orchestration and commit behavior |
+| Contract | `tests/<feature>/infrastructure/` | Every adapter of a port | All adapters behave the same |
+| HTTP | `tests/<feature>/presentation/` | `TestClient` + `dependency_overrides` | Status codes and payloads |
+| Migrations | `tests/shared/infrastructure/` | Temporary SQLite + Alembic | Upgrade, downgrade, model/migration sync |
+
+Prefer **fakes over mocks**: assert on real results ("the task is saved") instead of interactions ("`save` was called").
+
+## Conventions
+
+- **Validation split**: Pydantic validates *shape* (field exists, correct type). The domain validates *business rules* (title not empty). Never duplicate a rule in both.
+- **Composition root**: only `presentation/dependencies.py` knows concrete adapters. Swapping SQLite for Postgres = change `DATABASE_URL`; swapping persistence technology = change that file.
+- **Config is infrastructure**: `domain` and `application` never call `get_settings()`. Pass values through constructors.
+- **Schema changes only through Alembic**: the app never creates tables at startup.
+
+## Configuration
+
+Priority: environment variables > `.env` > defaults (`app/shared/infrastructure/settings.py`).
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `APP_NAME` | `Python Clean Architecture Template` | API title in Swagger |
+| `DATABASE_URL` | `sqlite:///./tasks.db` | SQLAlchemy connection URL |
+
+## Commands
+
+| Task | Command |
+|------|---------|
+| Run the API | `uvicorn app.main:app --reload` |
+| Run tests | `pytest` |
+| New migration | `alembic revision --autogenerate -m "<message>"` |
+| Apply migrations | `alembic upgrade head` |
+| Revert last migration | `alembic downgrade -1` |
+
+## Not included yet
+
+- Linting/formatting (Ruff)
+- Docker
+- Unified error response format
+- Authentication
