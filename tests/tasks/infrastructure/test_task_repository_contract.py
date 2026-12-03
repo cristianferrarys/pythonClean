@@ -85,3 +85,12 @@ def test_find_all_by_owner_without_tasks_is_empty(repository):
     repository.save(Task.create(title="Alice's", owner_id=ALICE))
 
     assert repository.find_all_by_owner(uuid4()) == []
+
+
+def test_deleted_task_is_no_longer_found(repository):
+    task = Task.create(title="Delete me", owner_id=ALICE)
+    repository.save(task)
+
+    repository.delete(task.id)
+
+    assert repository.find_by_id(task.id) is None

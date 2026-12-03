@@ -10,6 +10,7 @@ from app.shared.infrastructure.settings import get_settings
 from app.shared.presentation.dependencies import SessionDep, UnitOfWorkDep
 from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
+from app.tasks.application.delete_task import DeleteTask
 from app.tasks.application.list_tasks import ListTasks
 from app.tasks.domain.task_repository import TaskRepository
 from app.tasks.domain.weather import WeatherProvider
@@ -62,3 +63,7 @@ def get_complete_task(repository: RepositoryDep, unit_of_work: UnitOfWorkDep) ->
 
 def get_list_tasks(repository: RepositoryDep) -> ListTasks:
     return ListTasks(repository)
+
+
+def get_delete_task(repository: RepositoryDep, unit_of_work: UnitOfWorkDep) -> DeleteTask:
+    return DeleteTask(repository, unit_of_work)

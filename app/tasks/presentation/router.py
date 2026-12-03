@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, status
 from app.auth.presentation.dependencies import CurrentUser, get_current_user
 from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
+from app.tasks.application.delete_task import DeleteTask
 from app.tasks.application.list_tasks import ListTasks
 from app.tasks.presentation.dependencies import (
     get_complete_task,
     get_create_task,
+    get_delete_task,
     get_list_tasks,
 )
 from app.tasks.presentation.schemas import CreateTaskRequest, TaskResponse
@@ -45,3 +47,12 @@ def complete_task(
 ) -> TaskResponse:
     task = use_case.execute(task_id=task_id, user_id=current_user.id)
     return TaskResponse.from_domain(task)
+
+
+@router.delete("/{task_id}", status_code=204)
+def delete_task(
+    task_id: UUID,
+    current_user: CurrentUser,
+    use_case: Annotated[DeleteTask, Depends(get_delete_task)],
+) -> None:
+    use_case.execute(task_id=task_id, user_id=current_user.id)

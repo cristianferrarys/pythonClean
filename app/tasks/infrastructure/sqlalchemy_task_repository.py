@@ -32,6 +32,15 @@ class SqlAlchemyTaskRepository(TaskRepository):
         ).all()
         return [_to_domain(model) for model in models]
 
+    def delete(self, task_id: UUID) -> None:
+        model = self._session.get(TaskModel, task_id)
+        if model is None:
+            return  # nothing to delete: idempotent, like the in-memory adapter
+        self._session.delete(model)
+        # Send the DELETE now (still inside the transaction, NOT a commit), so the
+        # identity map forgets the object and find_by_id returns None.
+        self._session.flush()
+
 
 def _to_model(task: Task) -> TaskModel:
     weather = task.weather

@@ -20,3 +20,6 @@ class InMemoryTaskRepository(TaskRepository):
 
     def find_all_by_owner(self, owner_id: UUID) -> list[Task]:
         return [task for task in self._tasks.values() if task.is_owned_by(owner_id)]
+
+    def delete(self, task_id: UUID) -> None:
+        self._tasks.pop(task_id, None)

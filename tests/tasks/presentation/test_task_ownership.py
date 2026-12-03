@@ -84,3 +84,22 @@ def test_owner_can_complete_their_task(client, alice):
 
     assert response.status_code == 200
     assert response.json()["completed"] is True
+
+
+def test_owner_can_delete_their_task(client, alice):
+    task = _create(client, alice, "Mine")
+
+    response = client.delete(f"/tasks/{task['id']}", headers=alice)
+
+    assert response.status_code == 204
+    assert client.get("/tasks", headers=alice).json() == []
+
+
+def test_user_cannot_delete_someone_elses_task(client, alice, bob):
+    alices_task = _create(client, alice, "Alice's secret plan")
+
+    response = client.delete(f"/tasks/{alices_task['id']}", headers=bob)
+
+    # 404, not 403: Bob must not even learn that the task exists.
+    assert response.status_code == 404
+    assert len(client.get("/tasks", headers=alice).json()) == 1

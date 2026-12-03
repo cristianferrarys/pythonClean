@@ -6,6 +6,7 @@ import pytest
 from app.shared.infrastructure.in_memory_unit_of_work import InMemoryUnitOfWork
 from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
+from app.tasks.application.delete_task import DeleteTask
 from app.tasks.application.list_tasks import ListTasks
 from app.tasks.domain.task import InvalidTaskTitle, Task, TaskNotFound
 from app.tasks.domain.weather import Weather
@@ -128,3 +129,39 @@ def test_list_tasks_returns_only_the_users_tasks(repository):
 
     assert list_tasks.execute(owner_id=ALICE) == [first, second]
     assert list_tasks.execute(owner_id=BOB) == [bobs]
+
+
+# --- DeleteTask ---
+
+
+def test_owner_can_delete_their_task(repository, unit_of_work):
+    task = Task.create(title="Delete me", owner_id=ALICE)
+    repository.save(task)
+    delete_task = DeleteTask(repository, unit_of_work)
+
+    delete_task.execute(task_id=task.id, user_id=ALICE)
+
+    assert repository.find_by_id(task.id) is None
+    assert unit_of_work.committed is True
+
+
+def test_other_user_cannot_delete_the_task_and_gets_not_found(repository, unit_of_work):
+    task = Task.create(title="Delete me", owner_id=ALICE)
+    repository.save(task)
+
+    delete_task = DeleteTask(repository, unit_of_work)
+
+    with pytest.raises(TaskNotFound):
+        delete_task.execute(task_id=task.id, user_id=BOB)
+
+    assert unit_of_work.committed is False
+    assert repository.find_by_id(task.id) is not None
+
+
+def test_delete_task_raises_and_does_not_commit_when_missing(repository, unit_of_work):
+    delete_task = DeleteTask(repository, unit_of_work)
+
+    with pytest.raises(TaskNotFound):
+        delete_task.execute(task_id=uuid4(), user_id=ALICE)
+
+    assert unit_of_work.committed is False

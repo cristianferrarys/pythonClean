@@ -22,3 +22,6 @@ class TaskRepository(ABC):
         There is deliberately no "find all": listing everyone's tasks would be
         an easy way to leak data between users.
         """
+
+    @abstractmethod
+    def delete(self, task_id: UUID) -> None: ...
