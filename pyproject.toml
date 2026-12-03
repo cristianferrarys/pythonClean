@@ -1,3 +1,32 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [
+    "migrations/versions",  # Alembic-generated files
+    "docs",                 # learning guides: hand-aligned code snippets
+]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle: style errors and warnings
+    "F",       # pyflakes: unused imports/variables, undefined names
+    "I",       # isort: import ordering
+    "B",       # flake8-bugbear: likely bugs and design problems
+    "UP",      # pyupgrade: modern syntax for the target Python version
+    "SIM",     # flake8-simplify: simpler equivalent code
+    "N",       # pep8-naming: naming conventions
+    "RUF",     # Ruff-specific rules
+]
+ignore = [
+    # Domain exceptions use business language (TaskNotFound, InvalidEmail);
+    # an "Error" suffix adds noise without adding meaning.
+    "N818",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency injection idiom: Depends() in parameter defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]
