@@ -25,8 +25,11 @@ class SqlAlchemyTaskRepository(TaskRepository):
         model = self._session.get(TaskModel, task_id)
         return _to_domain(model) if model else None
 
-    def find_all(self) -> list[Task]:
-        models = self._session.scalars(select(TaskModel)).all()
+    def find_all_by_owner(self, owner_id: UUID) -> list[Task]:
+        # Filtering happens in SQL (WHERE owner_id = ?), not in Python.
+        models = self._session.scalars(
+            select(TaskModel).where(TaskModel.owner_id == owner_id)
+        ).all()
         return [_to_domain(model) for model in models]
 
 
@@ -35,6 +38,7 @@ def _to_model(task: Task) -> TaskModel:
     return TaskModel(
         id=task.id,
         title=task.title,
+        owner_id=task.owner_id,
         completed=task.completed,
         weather_temperature_celsius=weather.temperature_celsius if weather else None,
         weather_description=weather.description if weather else None,
@@ -45,6 +49,7 @@ def _to_domain(model: TaskModel) -> Task:
     return Task(
         id=model.id,
         title=model.title,
+        owner_id=model.owner_id,
         completed=model.completed,
         weather=_weather_to_domain(model),
     )

@@ -13,6 +13,9 @@ class TaskModel(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     title: Mapped[str] = mapped_column(String(255))
+    # Indexed: every listing filters by owner. No ForeignKey to users on
+    # purpose: it would couple the tasks feature's schema to the auth feature.
+    owner_id: Mapped[UUID] = mapped_column(Uuid, index=True)
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     # Weather value object flattened into columns; both NULL when unavailable.
     weather_temperature_celsius: Mapped[float | None] = mapped_column(Float)

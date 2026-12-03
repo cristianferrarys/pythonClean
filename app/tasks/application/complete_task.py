@@ -10,10 +10,12 @@ class CompleteTask:
         self._repository = repository
         self._unit_of_work = unit_of_work
 
-    def execute(self, task_id: UUID) -> Task:
+    def execute(self, task_id: UUID, user_id: UUID) -> Task:
         with self._unit_of_work:
             task = self._repository.find_by_id(task_id)
-            if task is None:
+            # Missing and "not yours" look identical on purpose: answering
+            # "forbidden" would confirm to an attacker that the id exists.
+            if task is None or not task.is_owned_by(user_id):
                 raise TaskNotFound(f"Task {task_id} not found")
             task.complete()
             self._repository.save(task)

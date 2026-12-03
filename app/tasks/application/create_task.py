@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 from app.shared.application.unit_of_work import UnitOfWork
 from app.tasks.domain.task import Task
@@ -19,9 +20,9 @@ class CreateTask:
         self._unit_of_work = unit_of_work
         self._weather_provider = weather_provider
 
-    def execute(self, title: str) -> Task:
+    def execute(self, title: str, owner_id: UUID) -> Task:
         # External call happens outside the transaction.
-        task = Task.create(title=title, weather=self._current_weather())
+        task = Task.create(title=title, owner_id=owner_id, weather=self._current_weather())
         with self._unit_of_work:
             self._repository.save(task)
             self._unit_of_work.commit()

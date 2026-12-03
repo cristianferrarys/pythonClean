@@ -14,6 +14,9 @@ from app.tasks.infrastructure.sqlalchemy_task_repository import (
     SqlAlchemyTaskRepository,
 )
 
+ALICE = uuid4()
+BOB = uuid4()
+
 
 @pytest.fixture(params=["in_memory", "sqlalchemy"])
 def repository(request):
@@ -33,20 +36,22 @@ def test_is_a_task_repository(repository):
 
 
 def test_save_then_find_by_id_returns_the_task(repository):
-    task = Task.create(title="Persist me")
+    task = Task.create(title="Persist me", owner_id=ALICE)
 
     repository.save(task)
 
     assert repository.find_by_id(task.id) == task
 
 
-def test_save_then_find_keeps_the_weather_snapshot(repository):
+def test_save_then_find_keeps_owner_and_weather(repository):
     weather = Weather(temperature_celsius=18.5, description="Partly cloudy")
-    task = Task.create(title="With weather", weather=weather)
+    task = Task.create(title="With weather", owner_id=ALICE, weather=weather)
 
     repository.save(task)
 
-    assert repository.find_by_id(task.id).weather == weather
+    found = repository.find_by_id(task.id)
+    assert found.owner_id == ALICE
+    assert found.weather == weather
 
 
 def test_find_by_id_returns_none_when_missing(repository):
@@ -54,21 +59,29 @@ def test_find_by_id_returns_none_when_missing(repository):
 
 
 def test_save_existing_task_updates_it(repository):
-    task = Task.create(title="Update me")
+    task = Task.create(title="Update me", owner_id=ALICE)
     repository.save(task)
 
     task.complete()
     repository.save(task)
 
     assert repository.find_by_id(task.id).completed is True
-    assert len(repository.find_all()) == 1
+    assert len(repository.find_all_by_owner(ALICE)) == 1
 
 
-def test_find_all_returns_every_saved_task(repository):
-    first = Task.create(title="First")
-    second = Task.create(title="Second")
+def test_find_all_by_owner_returns_only_that_owners_tasks(repository):
+    first = Task.create(title="Alice 1", owner_id=ALICE)
+    second = Task.create(title="Alice 2", owner_id=ALICE)
+    bobs = Task.create(title="Bob's", owner_id=BOB)
 
-    repository.save(first)
-    repository.save(second)
+    for task in (first, second, bobs):
+        repository.save(task)
 
-    assert {task.id for task in repository.find_all()} == {first.id, second.id}
+    assert {task.id for task in repository.find_all_by_owner(ALICE)} == {first.id, second.id}
+    assert {task.id for task in repository.find_all_by_owner(BOB)} == {bobs.id}
+
+
+def test_find_all_by_owner_without_tasks_is_empty(repository):
+    repository.save(Task.create(title="Alice's", owner_id=ALICE))
+
+    assert repository.find_all_by_owner(uuid4()) == []

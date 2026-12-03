@@ -18,5 +18,5 @@ class InMemoryTaskRepository(TaskRepository):
     def find_by_id(self, task_id: UUID) -> Task | None:
         return self._tasks.get(task_id)
 
-    def find_all(self) -> list[Task]:
-        return list(self._tasks.values())
+    def find_all_by_owner(self, owner_id: UUID) -> list[Task]:
+        return [task for task in self._tasks.values() if task.is_owned_by(owner_id)]

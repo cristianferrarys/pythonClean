@@ -181,6 +181,12 @@ In Swagger (`/docs`), use the **Authorize** button: it runs step 2 for you.
 To protect a new router: `APIRouter(..., dependencies=[Depends(get_current_user)])`.
 To use the user inside an endpoint: add a `current_user: CurrentUser` parameter.
 
+**Authorization (ownership):** every task has an `owner_id`. Use cases receive the
+current user's id and only return or modify that user's tasks. Accessing someone
+else's task answers **404**, never 403, so ids of other users' data are not revealed.
+Repositories expose `find_all_by_owner`, never an unscoped "find all".
+See `docs/ownership-explicado.md`.
+
 ## Commands
 
 | Task | Command |
@@ -196,5 +202,4 @@ To use the user inside an endpoint: add a `current_user: CurrentUser` parameter.
 - Linting/formatting (Ruff)
 - Docker
 - Unified error response format
-- Task ownership (tasks are protected but shared by all users)
 - Refresh tokens, roles/permissions, rate limiting on login

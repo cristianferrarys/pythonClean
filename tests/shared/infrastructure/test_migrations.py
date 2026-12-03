@@ -1,9 +1,10 @@
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -36,6 +37,24 @@ def test_downgrade_base_removes_the_schema(alembic_config, database_url):
     engine = create_engine(database_url)
     assert "tasks" not in inspect(engine).get_table_names()
     engine.dispose()
+
+
+def test_owner_migration_works_on_a_database_with_existing_tasks(alembic_config, database_url):
+    command.upgrade(alembic_config, "d7442b051613")  # schema before tasks had owners
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO tasks (id, title, completed) VALUES (:id, 'Legacy', 0)"),
+            {"id": uuid4().hex},
+        )
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.connect() as connection:
+        remaining = connection.execute(text("SELECT COUNT(*) FROM tasks")).scalar_one()
+    engine.dispose()
+    # Ownerless tasks cannot be attributed to anyone, so the migration removes them.
+    assert remaining == 0
 
 
 def test_migrations_are_in_sync_with_models(alembic_config):

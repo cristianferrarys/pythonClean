@@ -16,5 +16,9 @@ class TaskRepository(ABC):
     def find_by_id(self, task_id: UUID) -> Task | None: ...
 
     @abstractmethod
-    def find_all(self) -> list[Task]:
-        """Return every task. Order is not guaranteed."""
+    def find_all_by_owner(self, owner_id: UUID) -> list[Task]:
+        """Return the tasks owned by one user. Order is not guaranteed.
+
+        There is deliberately no "find all": listing everyone's tasks would be
+        an easy way to leak data between users.
+        """

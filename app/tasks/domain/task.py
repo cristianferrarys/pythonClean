@@ -11,22 +11,27 @@ class InvalidTaskTitle(ValueError):
 
 
 class TaskNotFound(LookupError):
-    """Raised when a task with the given id does not exist."""
+    """Raised when a task does not exist or the user is not allowed to see it."""
 
 
 @dataclass
 class Task:
     id: UUID
     title: str
+    # Just an id: the tasks feature does not depend on the auth feature's User.
+    owner_id: UUID
     completed: bool = False
     weather: Weather | None = None
 
     @classmethod
-    def create(cls, title: str, weather: Weather | None = None) -> Task:
+    def create(cls, title: str, owner_id: UUID, weather: Weather | None = None) -> Task:
         clean_title = title.strip()
         if not clean_title:
             raise InvalidTaskTitle("Task title cannot be empty")
-        return cls(id=uuid4(), title=clean_title, weather=weather)
+        return cls(id=uuid4(), title=clean_title, owner_id=owner_id, weather=weather)
+
+    def is_owned_by(self, user_id: UUID) -> bool:
+        return self.owner_id == user_id
 
     def complete(self) -> None:
         self.completed = True
