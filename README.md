@@ -7,7 +7,7 @@ A FastAPI template built with **Clean Architecture** and **Screaming Architectur
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-dev.txt  # app + pytest + ruff (production: requirements.txt)
+pip install -r requirements-dev.txt  # app + pytest + coverage + ruff (production: requirements.txt)
 cp .env.example .env
 echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env  # required, app won't start without it
 alembic upgrade head          # create/update the database schema
@@ -193,9 +193,10 @@ See `docs/ownership-explicado.md`.
 |------|---------|
 | Run the API | `uvicorn app.main:app --reload` |
 | Run tests | `pytest` |
+| Tests with coverage (fails below 80%) | `pytest --cov` |
 | Lint (and auto-fix) | `ruff check .` (`ruff check . --fix`) |
 | Format code | `ruff format .` |
-| Pre-commit check | `ruff check . && ruff format --check . && pytest` |
+| Pre-commit check | `ruff check . && ruff format --check . && pytest --cov` |
 | New migration | `alembic revision --autogenerate -m "<message>"` |
 | Apply migrations | `alembic upgrade head` |
 | Revert last migration | `alembic downgrade -1` |

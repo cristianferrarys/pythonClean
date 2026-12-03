@@ -30,3 +30,12 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's dependency injection idiom: Depends() in parameter defaults.
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true  # also measure if/else paths, not only lines
+
+[tool.coverage.report]
+fail_under = 80  # a safety floor, not a goal: high coverage does not mean good tests
+show_missing = true
+skip_covered = true
