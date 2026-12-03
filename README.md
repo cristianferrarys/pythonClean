@@ -52,7 +52,8 @@ app/
 └── tasks/                         # One folder per feature (screaming)
     ├── domain/
     │   ├── task.py                # Entity + domain errors
-    │   └── task_repository.py     # Port (ABC)
+    │   ├── task_repository.py     # Port (ABC)
+    │   └── weather.py             # Weather value object + WeatherProvider port
     ├── application/
     │   ├── create_task.py         # Use cases
     │   ├── complete_task.py
@@ -60,7 +61,9 @@ app/
     ├── infrastructure/
     │   ├── task_model.py          # ORM model (NOT the domain entity)
     │   ├── sqlalchemy_task_repository.py
-    │   └── in_memory_task_repository.py
+    │   ├── in_memory_task_repository.py
+    │   ├── open_meteo_weather_provider.py  # External API adapter (anti-corruption)
+    │   └── fake_weather_provider.py
     └── presentation/
         ├── schemas.py             # Request/response DTOs
         ├── router.py              # HTTP endpoints, no logic
@@ -132,6 +135,12 @@ Prefer **fakes over mocks**: assert on real results ("the task is saved") instea
 - **Composition root**: only `presentation/dependencies.py` knows concrete adapters. Swapping SQLite for Postgres = change `DATABASE_URL`; swapping persistence technology = change that file.
 - **Config is infrastructure**: `domain` and `application` never call `get_settings()`. Pass values through constructors.
 - **Schema changes only through Alembic**: the app never creates tables at startup.
+- **External APIs are adapters**: define a port in `domain/`, translate the API's
+  JSON and errors into domain types inside the adapter, and call it **outside** the
+  Unit of Work block. Use a short timeout.
+- **Graceful degradation is a use case decision**: adapters raise a domain error
+  (e.g. `WeatherUnavailable`); the use case decides to continue without the data and
+  logs a warning. Catch only that error, never a bare `Exception`.
 
 ## Configuration
 
@@ -140,7 +149,11 @@ Priority: environment variables > `.env` > defaults (`app/shared/infrastructure/
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `APP_NAME` | `Python Clean Architecture Template` | API title in Swagger |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` for `app.*` and `httpx` logs |
 | `DATABASE_URL` | `sqlite:///./tasks.db` | SQLAlchemy connection URL |
+| `WEATHER_LATITUDE` | `51.5072` | Location for the weather snapshot (Open-Meteo) |
+| `WEATHER_LONGITUDE` | `-0.1276` | Location for the weather snapshot (Open-Meteo) |
+| `WEATHER_TIMEOUT_SECONDS` | `3.0` | Max wait for the weather API before degrading |
 
 ## Commands
 

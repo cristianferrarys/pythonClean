@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from app.shared.infrastructure.settings import Settings
 
@@ -7,6 +8,10 @@ from app.shared.infrastructure.settings import Settings
 def clean_env(monkeypatch):
     monkeypatch.delenv("APP_NAME", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("WEATHER_LATITUDE", raising=False)
+    monkeypatch.delenv("WEATHER_LONGITUDE", raising=False)
+    monkeypatch.delenv("WEATHER_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
 
 
 def test_defaults_when_nothing_is_configured():
@@ -14,6 +19,24 @@ def test_defaults_when_nothing_is_configured():
 
     assert settings.app_name == "Python Clean Architecture Template"
     assert settings.database_url == "sqlite:///./tasks.db"
+    assert settings.weather_latitude == 51.5072
+    assert settings.weather_longitude == -0.1276
+    assert settings.weather_timeout_seconds == 3.0
+    assert settings.log_level == "INFO"
+
+
+def test_invalid_log_level_fails_fast(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "VERBOSE")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_invalid_number_fails_fast(monkeypatch):
+    monkeypatch.setenv("WEATHER_LATITUDE", "not-a-number")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
 
 
 def test_environment_variables_override_defaults(monkeypatch):

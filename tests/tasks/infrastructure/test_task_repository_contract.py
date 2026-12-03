@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.shared.infrastructure.database import Base, create_db_engine
 from app.tasks.domain.task import Task
 from app.tasks.domain.task_repository import TaskRepository
+from app.tasks.domain.weather import Weather
 from app.tasks.infrastructure.in_memory_task_repository import InMemoryTaskRepository
 from app.tasks.infrastructure.sqlalchemy_task_repository import (
     SqlAlchemyTaskRepository,
@@ -37,6 +38,15 @@ def test_save_then_find_by_id_returns_the_task(repository):
     repository.save(task)
 
     assert repository.find_by_id(task.id) == task
+
+
+def test_save_then_find_keeps_the_weather_snapshot(repository):
+    weather = Weather(temperature_celsius=18.5, description="Partly cloudy")
+    task = Task.create(title="With weather", weather=weather)
+
+    repository.save(task)
+
+    assert repository.find_by_id(task.id).weather == weather
 
 
 def test_find_by_id_returns_none_when_missing(repository):

@@ -1,3 +1,4 @@
+import logging
 from uuid import uuid4
 
 import pytest
@@ -7,6 +8,8 @@ from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
 from app.tasks.application.list_tasks import ListTasks
 from app.tasks.domain.task import InvalidTaskTitle, Task, TaskNotFound
+from app.tasks.domain.weather import Weather
+from app.tasks.infrastructure.fake_weather_provider import FakeWeatherProvider
 from app.tasks.infrastructure.in_memory_task_repository import InMemoryTaskRepository
 
 
@@ -20,8 +23,11 @@ def unit_of_work():
     return InMemoryUnitOfWork()
 
 
+SUNNY = Weather(temperature_celsius=24.0, description="Clear sky")
+
+
 def test_create_task_persists_commits_and_returns_the_task(repository, unit_of_work):
-    create_task = CreateTask(repository, unit_of_work)
+    create_task = CreateTask(repository, unit_of_work, FakeWeatherProvider(SUNNY))
 
     task = create_task.execute(title="Learn use cases")
 
@@ -30,8 +36,28 @@ def test_create_task_persists_commits_and_returns_the_task(repository, unit_of_w
     assert unit_of_work.committed is True
 
 
+def test_create_task_stores_current_weather(repository, unit_of_work):
+    create_task = CreateTask(repository, unit_of_work, FakeWeatherProvider(SUNNY))
+
+    task = create_task.execute(title="Sunny task")
+
+    assert repository.find_by_id(task.id).weather == SUNNY
+
+
+def test_create_task_without_weather_when_unavailable(repository, unit_of_work, caplog):
+    unavailable = FakeWeatherProvider(weather=None)
+    create_task = CreateTask(repository, unit_of_work, unavailable)
+
+    with caplog.at_level(logging.WARNING):
+        task = create_task.execute(title="Cloudy day for the API")
+
+    assert repository.find_by_id(task.id).weather is None
+    assert unit_of_work.committed is True
+    assert "Weather unavailable" in caplog.text
+
+
 def test_create_task_does_not_persist_nor_commit_invalid_task(repository, unit_of_work):
-    create_task = CreateTask(repository, unit_of_work)
+    create_task = CreateTask(repository, unit_of_work, FakeWeatherProvider(SUNNY))
 
     with pytest.raises(InvalidTaskTitle):
         create_task.execute(title="  ")

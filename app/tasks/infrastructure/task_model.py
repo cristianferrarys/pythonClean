@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Boolean, String, Uuid
+from sqlalchemy import Boolean, Float, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infrastructure.database import Base
@@ -14,3 +14,6 @@ class TaskModel(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     title: Mapped[str] = mapped_column(String(255))
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Weather value object flattened into columns; both NULL when unavailable.
+    weather_temperature_celsius: Mapped[float | None] = mapped_column(Float)
+    weather_description: Mapped[str | None] = mapped_column(String(100))

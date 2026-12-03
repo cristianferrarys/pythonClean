@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.tasks.domain.task import Task
 from app.tasks.domain.task_repository import TaskRepository
+from app.tasks.domain.weather import Weather
 from app.tasks.infrastructure.task_model import TaskModel
 
 
@@ -30,8 +31,29 @@ class SqlAlchemyTaskRepository(TaskRepository):
 
 
 def _to_model(task: Task) -> TaskModel:
-    return TaskModel(id=task.id, title=task.title, completed=task.completed)
+    weather = task.weather
+    return TaskModel(
+        id=task.id,
+        title=task.title,
+        completed=task.completed,
+        weather_temperature_celsius=weather.temperature_celsius if weather else None,
+        weather_description=weather.description if weather else None,
+    )
 
 
 def _to_domain(model: TaskModel) -> Task:
-    return Task(id=model.id, title=model.title, completed=model.completed)
+    return Task(
+        id=model.id,
+        title=model.title,
+        completed=model.completed,
+        weather=_weather_to_domain(model),
+    )
+
+
+def _weather_to_domain(model: TaskModel) -> Weather | None:
+    if model.weather_temperature_celsius is None or model.weather_description is None:
+        return None
+    return Weather(
+        temperature_celsius=model.weather_temperature_celsius,
+        description=model.weather_description,
+    )

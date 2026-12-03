@@ -5,17 +5,30 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.shared.infrastructure.in_memory_unit_of_work import InMemoryUnitOfWork
+from app.tasks.domain.weather import Weather
+from app.tasks.infrastructure.fake_weather_provider import FakeWeatherProvider
 from app.tasks.infrastructure.in_memory_task_repository import InMemoryTaskRepository
-from app.tasks.presentation.dependencies import get_task_repository, get_unit_of_work
+from app.tasks.presentation.dependencies import (
+    get_task_repository,
+    get_unit_of_work,
+    get_weather_provider,
+)
+
+SUNNY = Weather(temperature_celsius=24.0, description="Clear sky")
 
 
-@pytest.fixture
-def client():
+def _client(weather: Weather | None) -> TestClient:
     app = create_app()
     repository = InMemoryTaskRepository()
     app.dependency_overrides[get_task_repository] = lambda: repository
     app.dependency_overrides[get_unit_of_work] = InMemoryUnitOfWork
+    app.dependency_overrides[get_weather_provider] = lambda: FakeWeatherProvider(weather)
     return TestClient(app)
+
+
+@pytest.fixture
+def client():
+    return _client(weather=SUNNY)
 
 
 def test_create_task_returns_201_with_the_task(client):
@@ -25,7 +38,17 @@ def test_create_task_returns_201_with_the_task(client):
     body = response.json()
     assert body["title"] == "Learn FastAPI"
     assert body["completed"] is False
+    assert body["weather"] == {"temperature_celsius": 24.0, "description": "Clear sky"}
     assert "id" in body
+
+
+def test_create_task_when_weather_unavailable_returns_201_without_weather():
+    client = _client(weather=None)
+
+    response = client.post("/tasks", json={"title": "API is down"})
+
+    assert response.status_code == 201
+    assert response.json()["weather"] is None
 
 
 def test_create_task_with_empty_title_returns_422(client):
