@@ -88,9 +88,7 @@ def test_login_with_valid_credentials_returns_a_token_for_the_user(
 def test_login_normalizes_the_email(repository, hasher, tokens, register):
     register()
 
-    token = Login(repository, hasher, tokens).execute(
-        email="  ADA@Example.com ", password=PASSWORD
-    )
+    token = Login(repository, hasher, tokens).execute(email="  ADA@Example.com ", password=PASSWORD)
 
     assert token
 
@@ -102,9 +100,7 @@ def test_login_with_wrong_password_fails(repository, hasher, tokens, register):
         Login(repository, hasher, tokens).execute(email=EMAIL, password="wrong-password")
 
 
-def test_login_with_unknown_email_fails_and_still_checks_a_password(
-    repository, hasher, tokens
-):
+def test_login_with_unknown_email_fails_and_still_checks_a_password(repository, hasher, tokens):
     with pytest.raises(InvalidCredentials):
         Login(repository, hasher, tokens).execute(email="ghost@example.com", password=PASSWORD)
 

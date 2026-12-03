@@ -24,9 +24,8 @@ def test_commit_marks_it_committed():
 def test_error_inside_block_rolls_back_and_propagates():
     unit_of_work = InMemoryUnitOfWork()
 
-    with pytest.raises(RuntimeError):
-        with unit_of_work:
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), unit_of_work:
+        raise RuntimeError("boom")
 
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True

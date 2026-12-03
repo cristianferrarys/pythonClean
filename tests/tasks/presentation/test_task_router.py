@@ -7,10 +7,10 @@ from app.auth.domain.user import User
 from app.auth.presentation.dependencies import get_current_user
 from app.main import create_app
 from app.shared.infrastructure.in_memory_unit_of_work import InMemoryUnitOfWork
+from app.shared.presentation.dependencies import get_unit_of_work
 from app.tasks.domain.weather import Weather
 from app.tasks.infrastructure.fake_weather_provider import FakeWeatherProvider
 from app.tasks.infrastructure.in_memory_task_repository import InMemoryTaskRepository
-from app.shared.presentation.dependencies import get_unit_of_work
 from app.tasks.presentation.dependencies import get_task_repository, get_weather_provider
 
 SUNNY = Weather(temperature_celsius=24.0, description="Clear sky")

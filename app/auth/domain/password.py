@@ -13,9 +13,7 @@ class InvalidCredentials(Exception):
 
 def ensure_strong_password(password: str) -> None:
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise WeakPassword(
-            f"Password must have at least {MIN_PASSWORD_LENGTH} characters"
-        )
+        raise WeakPassword(f"Password must have at least {MIN_PASSWORD_LENGTH} characters")
 
 
 class PasswordHasher(ABC):

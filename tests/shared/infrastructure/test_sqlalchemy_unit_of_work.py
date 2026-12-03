@@ -23,7 +23,9 @@ def engine():
 
 def _saved_task_ids(engine) -> set:
     with Session(engine) as fresh_session:
-        return {task.id for task in SqlAlchemyTaskRepository(fresh_session).find_all_by_owner(OWNER)}
+        return {
+            task.id for task in SqlAlchemyTaskRepository(fresh_session).find_all_by_owner(OWNER)
+        }
 
 
 def test_commit_persists_changes(engine):
@@ -39,20 +41,17 @@ def test_commit_persists_changes(engine):
 
 
 def test_changes_are_discarded_without_commit(engine):
-    with Session(engine) as session:
-        with SqlAlchemyUnitOfWork(session):
-            SqlAlchemyTaskRepository(session).save(Task.create(title="Forgotten", owner_id=OWNER))
+    with Session(engine) as session, SqlAlchemyUnitOfWork(session):
+        SqlAlchemyTaskRepository(session).save(Task.create(title="Forgotten", owner_id=OWNER))
 
     assert _saved_task_ids(engine) == set()
 
 
 def test_error_rolls_back_every_change_and_propagates(engine):
-    with Session(engine) as session:
-        with pytest.raises(RuntimeError):
-            with SqlAlchemyUnitOfWork(session):
-                repository = SqlAlchemyTaskRepository(session)
-                repository.save(Task.create(title="First", owner_id=OWNER))
-                repository.save(Task.create(title="Second", owner_id=OWNER))
-                raise RuntimeError("boom")
+    with Session(engine) as session, pytest.raises(RuntimeError), SqlAlchemyUnitOfWork(session):
+        repository = SqlAlchemyTaskRepository(session)
+        repository.save(Task.create(title="First", owner_id=OWNER))
+        repository.save(Task.create(title="Second", owner_id=OWNER))
+        raise RuntimeError("boom")
 
     assert _saved_task_ids(engine) == set()

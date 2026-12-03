@@ -12,9 +12,7 @@ NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 
 
 def _service(secret=SECRET, now=NOW, expire_minutes=30) -> JwtTokenService:
-    return JwtTokenService(
-        secret_key=secret, expire_minutes=expire_minutes, clock=lambda: now
-    )
+    return JwtTokenService(secret_key=secret, expire_minutes=expire_minutes, clock=lambda: now)
 
 
 def test_is_a_token_service():

@@ -56,9 +56,7 @@ def get_create_task(
     return CreateTask(repository, unit_of_work, weather_provider)
 
 
-def get_complete_task(
-    repository: RepositoryDep, unit_of_work: UnitOfWorkDep
-) -> CompleteTask:
+def get_complete_task(repository: RepositoryDep, unit_of_work: UnitOfWorkDep) -> CompleteTask:
     return CompleteTask(repository, unit_of_work)
 
 
