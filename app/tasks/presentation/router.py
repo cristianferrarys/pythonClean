@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
+from app.auth.presentation.dependencies import get_current_user
 from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
 from app.tasks.application.list_tasks import ListTasks
@@ -13,7 +14,8 @@ from app.tasks.presentation.dependencies import (
 )
 from app.tasks.presentation.schemas import CreateTaskRequest, TaskResponse
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+# Every /tasks endpoint requires a valid access token.
+router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(get_current_user)])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=TaskResponse)

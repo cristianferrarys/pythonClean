@@ -25,6 +25,27 @@ def test_defaults_when_nothing_is_configured():
     assert settings.log_level == "INFO"
 
 
+def test_jwt_defaults():
+    settings = Settings(_env_file=None)
+
+    assert settings.jwt_algorithm == "HS256"
+    assert settings.access_token_expire_minutes == 30
+
+
+def test_missing_jwt_secret_fails_fast(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_short_jwt_secret_fails_fast(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "too-short")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
 def test_invalid_log_level_fails_fast(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "VERBOSE")
 

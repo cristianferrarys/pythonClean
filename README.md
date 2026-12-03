@@ -8,7 +8,8 @@ A FastAPI template built with **Clean Architecture** and **Screaming Architectur
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # optional: defaults work out of the box
+cp .env.example .env
+echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env  # required, app won't start without it
 alembic upgrade head          # create/update the database schema
 uvicorn app.main:app --reload # http://localhost:8000/docs
 ```
@@ -44,11 +45,19 @@ app/
 ├── shared/                        # Cross-feature building blocks
 │   ├── application/
 │   │   └── unit_of_work.py        # UnitOfWork port (transactions)
-│   └── infrastructure/
-│       ├── settings.py            # Typed config (pydantic-settings)
-│       ├── database.py            # Engine, Session factory, ORM Base
-│       ├── sqlalchemy_unit_of_work.py
-│       └── in_memory_unit_of_work.py
+│   ├── infrastructure/
+│   │   ├── settings.py            # Typed config (pydantic-settings)
+│   │   ├── logging.py             # Console logging for app.* and httpx
+│   │   ├── database.py            # Engine, Session factory, ORM Base
+│   │   ├── sqlalchemy_unit_of_work.py
+│   │   └── in_memory_unit_of_work.py
+│   └── presentation/
+│       └── dependencies.py        # Request-scoped Session and UnitOfWork
+├── auth/                          # Registration, login (JWT), route guard
+│   ├── domain/                    # User, PasswordHasher/TokenService/UserRepository ports
+│   ├── application/               # RegisterUser, Login, AuthenticateToken
+│   ├── infrastructure/            # Argon2, PyJWT, SQLAlchemy adapters + fakes
+│   └── presentation/              # /auth routes, get_current_user guard
 └── tasks/                         # One folder per feature (screaming)
     ├── domain/
     │   ├── task.py                # Entity + domain errors
@@ -89,6 +98,10 @@ tests/                             # Mirrors app/ structure
 | `application.properties` | `.env` + `Settings` |
 | Flyway | Alembic |
 | `@MockBean` | `app.dependency_overrides` with in-memory fakes |
+| `SecurityFilterChain` + JWT filter | `Depends(get_current_user)` on protected routers |
+| `PasswordEncoder` | `PasswordHasher` port → Argon2 adapter |
+| `@AuthenticationPrincipal` | `current_user: CurrentUser` parameter |
+| `@WithMockUser` | `dependency_overrides[get_current_user] = lambda: user` |
 
 ## Adding a new feature
 
@@ -150,10 +163,23 @@ Priority: environment variables > `.env` > defaults (`app/shared/infrastructure/
 |----------|---------|---------|
 | `APP_NAME` | `Python Clean Architecture Template` | API title in Swagger |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` for `app.*` and `httpx` logs |
+| `JWT_SECRET_KEY` | **required** | Signs access tokens. Min 32 chars: `openssl rand -hex 32` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Access token lifetime |
 | `DATABASE_URL` | `sqlite:///./tasks.db` | SQLAlchemy connection URL |
 | `WEATHER_LATITUDE` | `51.5072` | Location for the weather snapshot (Open-Meteo) |
 | `WEATHER_LONGITUDE` | `-0.1276` | Location for the weather snapshot (Open-Meteo) |
 | `WEATHER_TIMEOUT_SECONDS` | `3.0` | Max wait for the weather API before degrading |
+
+## Authentication
+
+1. `POST /auth/register` with JSON `{"email": "...", "password": "..."}` (min 8 chars).
+2. `POST /auth/token` with a **form** `username=<email>&password=...` → `{"access_token": "...", "token_type": "bearer"}`.
+3. Send `Authorization: Bearer <access_token>` to protected routes (all of `/tasks`).
+
+In Swagger (`/docs`), use the **Authorize** button: it runs step 2 for you.
+
+To protect a new router: `APIRouter(..., dependencies=[Depends(get_current_user)])`.
+To use the user inside an endpoint: add a `current_user: CurrentUser` parameter.
 
 ## Commands
 
@@ -170,4 +196,5 @@ Priority: environment variables > `.env` > defaults (`app/shared/infrastructure/
 - Linting/formatting (Ruff)
 - Docker
 - Unified error response format
-- Authentication
+- Task ownership (tasks are protected but shared by all users)
+- Refresh tokens, roles/permissions, rate limiting on login

@@ -3,27 +3,42 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.domain.user import User
+from app.auth.presentation.dependencies import get_current_user
 from app.main import create_app
 from app.shared.infrastructure.in_memory_unit_of_work import InMemoryUnitOfWork
 from app.tasks.domain.weather import Weather
 from app.tasks.infrastructure.fake_weather_provider import FakeWeatherProvider
 from app.tasks.infrastructure.in_memory_task_repository import InMemoryTaskRepository
-from app.tasks.presentation.dependencies import (
-    get_task_repository,
-    get_unit_of_work,
-    get_weather_provider,
-)
+from app.shared.presentation.dependencies import get_unit_of_work
+from app.tasks.presentation.dependencies import get_task_repository, get_weather_provider
 
 SUNNY = Weather(temperature_celsius=24.0, description="Clear sky")
+AUTHENTICATED_USER = User.register(email="ada@example.com", password_hash="hash")
 
 
-def _client(weather: Weather | None) -> TestClient:
+def _client(weather: Weather | None, authenticated: bool = True) -> TestClient:
     app = create_app()
     repository = InMemoryTaskRepository()
     app.dependency_overrides[get_task_repository] = lambda: repository
     app.dependency_overrides[get_unit_of_work] = InMemoryUnitOfWork
     app.dependency_overrides[get_weather_provider] = lambda: FakeWeatherProvider(weather)
+    if authenticated:
+        # Like @WithMockUser: skip the token, inject the current user directly.
+        app.dependency_overrides[get_current_user] = lambda: AUTHENTICATED_USER
     return TestClient(app)
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("get", "/tasks"), ("post", "/tasks"), ("patch", f"/tasks/{uuid4()}/complete")],
+)
+def test_every_task_endpoint_requires_authentication(method, path):
+    client = _client(weather=SUNNY, authenticated=False)
+
+    response = client.request(method, path, json={"title": "Sneaky"})
+
+    assert response.status_code == 401
 
 
 @pytest.fixture

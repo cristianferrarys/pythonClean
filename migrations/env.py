@@ -6,10 +6,11 @@ from sqlalchemy import create_engine, pool
 from app.shared.infrastructure.database import Base
 from app.shared.infrastructure.settings import get_settings
 
+from app.auth.infrastructure.user_model import UserModel
 from app.tasks.infrastructure.task_model import TaskModel
 
 # Model registry: list every feature's ORM models so autogenerate sees them.
-REGISTERED_MODELS = (TaskModel,)
+REGISTERED_MODELS = (TaskModel, UserModel)
 
 config = context.config
 
