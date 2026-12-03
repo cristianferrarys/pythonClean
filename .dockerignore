@@ -1,0 +1,31 @@
+# Keep the build context small and free of secrets and local state.
+
+# Secrets: configuration is injected at runtime, never baked into the image
+.env
+.env.*
+
+# Local environments, databases and tool caches
+.venv/
+*.db
+*.db.bak
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Not needed to run the app
+.git/
+.gitignore
+.vscode/
+.atl/
+.claude/
+tests/
+docs/
+requirements-dev.txt
+pyproject.toml
+README.md
+Dockerfile
+docker-compose.yml

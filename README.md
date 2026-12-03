@@ -20,6 +20,20 @@ Verify everything works:
 pytest
 ```
 
+### With Docker
+
+Only needs Docker and a `.env` with `JWT_SECRET_KEY` (steps 4–5 above):
+
+```bash
+docker compose up --build   # migrates, then serves http://localhost:8000/docs
+```
+
+- The image installs **runtime dependencies only** (`requirements.txt`) and runs as a non-root user.
+- Pending migrations run on every start; with none pending, it is a no-op.
+- The SQLite database lives in the `db-data` volume and survives rebuilds.
+  `docker compose down -v` deletes it.
+- `.env` is never copied into the image (`.dockerignore`); Compose injects it at runtime.
+
 ## The one rule
 
 **Dependencies point inward.** Outer layers know inner layers, never the opposite.
@@ -79,6 +93,7 @@ app/
         ├── dependencies.py        # Composition root: ports → adapters
         └── error_handlers.py      # Domain errors → HTTP status codes
 migrations/                        # Alembic (schema versioning)
+Dockerfile, docker-compose.yml     # Container image and local stack
 tests/                             # Mirrors app/ structure
 ```
 
@@ -200,9 +215,10 @@ See `docs/ownership-explicado.md`.
 | New migration | `alembic revision --autogenerate -m "<message>"` |
 | Apply migrations | `alembic upgrade head` |
 | Revert last migration | `alembic downgrade -1` |
+| Run with Docker | `docker compose up --build` |
+| Stop (keep data) / stop and delete data | `docker compose down` / `docker compose down -v` |
 
 ## Not included yet
 
-- Docker
 - Unified error response format
 - Refresh tokens, roles/permissions, rate limiting on login

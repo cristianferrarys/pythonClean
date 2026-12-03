@@ -1,0 +1,18 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    # Secrets and settings (JWT_SECRET_KEY, LOG_LEVEL...) come from your local .env.
+    env_file: .env
+    environment:
+      # Overrides any DATABASE_URL in .env: inside the container the database
+      # lives in the mounted volume.
+      DATABASE_URL: sqlite:////data/tasks.db
+    volumes:
+      - db-data:/data
+    restart: unless-stopped
+
+volumes:
+  # Named volume: the database survives container rebuilds and restarts.
+  db-data:
