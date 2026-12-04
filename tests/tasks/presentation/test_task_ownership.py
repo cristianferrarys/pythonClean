@@ -103,3 +103,41 @@ def test_user_cannot_delete_someone_elses_task(client, alice, bob):
     # 404, not 403: Bob must not even learn that the task exists.
     assert response.status_code == 404
     assert len(client.get("/tasks", headers=alice).json()) == 1
+
+
+def test_owner_can_rename_their_task(client, alice):
+    task = _create(client, alice, "Mine")
+
+    response = client.patch(
+        f"/tasks/{task['id']}",
+        json={"title": "  New title  "},
+        headers=alice,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "New title"
+
+
+def test_user_cannot_rename_someone_elses_task(client, alice, bob):
+    alices_task = _create(client, alice, "Alice's secret plan")
+
+    response = client.patch(
+        f"/tasks/{alices_task['id']}",
+        json={"title": "Hacked"},
+        headers=bob,
+    )
+
+    assert response.status_code == 404
+    assert client.get("/tasks", headers=alice).json()[0]["title"] == "Alice's secret plan"
+
+
+def test_rename_with_blank_title_is_rejected(client, alice):
+    task = _create(client, alice, "Mine")
+
+    response = client.patch(
+        f"/tasks/{task['id']}",
+        json={"title": "   "},
+        headers=alice,
+    )
+
+    assert response.status_code == 422

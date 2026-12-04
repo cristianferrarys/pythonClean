@@ -38,3 +38,7 @@ class TaskResponse(BaseModel):
                 else None
             ),
         )
+
+
+class RenameTaskRequest(BaseModel):
+    title: str

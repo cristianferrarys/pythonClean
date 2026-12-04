@@ -12,6 +12,7 @@ from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
 from app.tasks.application.delete_task import DeleteTask
 from app.tasks.application.list_tasks import ListTasks
+from app.tasks.application.rename_task import RenameTask
 from app.tasks.domain.task_repository import TaskRepository
 from app.tasks.domain.weather import WeatherProvider
 from app.tasks.infrastructure.open_meteo_weather_provider import (
@@ -67,3 +68,10 @@ def get_list_tasks(repository: RepositoryDep) -> ListTasks:
 
 def get_delete_task(repository: RepositoryDep, unit_of_work: UnitOfWorkDep) -> DeleteTask:
     return DeleteTask(repository, unit_of_work)
+
+
+def get_rename_task(
+    repository: RepositoryDep,
+    unit_of_work: UnitOfWorkDep,
+) -> RenameTask:
+    return RenameTask(repository, unit_of_work)

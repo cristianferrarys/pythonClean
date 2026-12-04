@@ -14,6 +14,13 @@ class TaskNotFound(LookupError):
     """Raised when a task does not exist or the user is not allowed to see it."""
 
 
+def _clean_title(title: str) -> str:
+    clean_title = title.strip()
+    if not clean_title:
+        raise InvalidTaskTitle("Task title cannot be empty")
+    return clean_title
+
+
 @dataclass
 class Task:
     id: UUID
@@ -25,9 +32,7 @@ class Task:
 
     @classmethod
     def create(cls, title: str, owner_id: UUID, weather: Weather | None = None) -> Task:
-        clean_title = title.strip()
-        if not clean_title:
-            raise InvalidTaskTitle("Task title cannot be empty")
+        clean_title = _clean_title(title)
         return cls(id=uuid4(), title=clean_title, owner_id=owner_id, weather=weather)
 
     def is_owned_by(self, user_id: UUID) -> bool:
@@ -35,3 +40,6 @@ class Task:
 
     def complete(self) -> None:
         self.completed = True
+
+    def rename(self, new_title: str) -> None:
+        self.title = _clean_title(new_title)

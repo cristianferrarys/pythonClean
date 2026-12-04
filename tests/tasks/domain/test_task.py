@@ -69,3 +69,26 @@ def test_complete_marks_task_as_completed():
     task.complete()
 
     assert task.completed is True
+
+
+def test_rename_strips_title_and_keeps_id():
+    task = Task.create(title="primer titulo", owner_id=OWNER)
+    new_title = "  New  "
+    task_id = task.id
+
+    task.rename(new_title)
+
+    assert task.title == "New"
+    assert task.id == task_id
+
+
+@pytest.mark.parametrize("title", ["", "   "])
+def test_rename_rejects_empty_title(title):
+
+    task = Task.create(title="primer titulo", owner_id=OWNER)
+    task_title = task.title
+
+    with pytest.raises(InvalidTaskTitle):
+        task.rename(title)
+
+    assert task.title == task_title

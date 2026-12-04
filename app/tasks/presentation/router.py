@@ -8,13 +8,15 @@ from app.tasks.application.complete_task import CompleteTask
 from app.tasks.application.create_task import CreateTask
 from app.tasks.application.delete_task import DeleteTask
 from app.tasks.application.list_tasks import ListTasks
+from app.tasks.application.rename_task import RenameTask
 from app.tasks.presentation.dependencies import (
     get_complete_task,
     get_create_task,
     get_delete_task,
     get_list_tasks,
+    get_rename_task,
 )
-from app.tasks.presentation.schemas import CreateTaskRequest, TaskResponse
+from app.tasks.presentation.schemas import CreateTaskRequest, RenameTaskRequest, TaskResponse
 
 # Safety net: any endpoint added here later is protected even if it forgets
 # to ask for the current user. FastAPI resolves get_current_user once per request.
@@ -56,3 +58,14 @@ def delete_task(
     use_case: Annotated[DeleteTask, Depends(get_delete_task)],
 ) -> None:
     use_case.execute(task_id=task_id, user_id=current_user.id)
+
+
+@router.patch("/{task_id}", status_code=200)
+def rename_task(
+    request: RenameTaskRequest,
+    task_id: UUID,
+    current_user: CurrentUser,
+    use_case: Annotated[RenameTask, Depends(get_rename_task)],
+) -> TaskResponse:
+    task = use_case.execute(new_title=request.title, task_id=task_id, user_id=current_user.id)
+    return TaskResponse.from_domain(task)
